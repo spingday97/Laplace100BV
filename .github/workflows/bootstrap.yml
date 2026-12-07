@@ -1,0 +1,139 @@
+name: Bootstrap Laplace100BV
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/bootstrap.yml'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.4'
+          channel: 'stable'
+      - name: Scaffold Flutter Android project
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create --platforms android --org com.spingday97 --project-name laplace_100bv .
+          fi
+      - name: Write app source files
+        run: |
+          python3 - << 'PYEOF'
+          from pathlib import Path
+
+          Path("pubspec.yaml").write_text(
+              "name: laplace_100bv\n"
+              "description: 100B VTubers Native Flutter Client\n"
+              "publish_to: 'none'\n"
+              "version: 1.0.0+1\n\n"
+              "environment:\n"
+              "  sdk: '>=3.4.0 <4.0.0'\n\n"
+              "dependencies:\n"
+              "  flutter:\n"
+              "    sdk: flutter\n"
+              "  http: ^1.2.2\n"
+              "  shared_preferences: ^2.3.3\n\n"
+              "dev_dependencies:\n"
+              "  flutter_test:\n"
+              "    sdk: flutter\n"
+              "  flutter_lints: ^4.0.0\n\n"
+              "flutter:\n"
+              "  uses-material-design: true\n",
+              encoding="utf-8",
+          )
+
+          Path("lib/models").mkdir(parents=True, exist_ok=True)
+          Path("lib/services").mkdir(parents=True, exist_ok=True)
+          Path("lib/widgets").mkdir(parents=True, exist_ok=True)
+          Path("lib/pages").mkdir(parents=True, exist_ok=True)
+
+          Path("lib/models/card_models.dart").write_text(
+              "import 'package:flutter/material.dart';\n\n"
+              "enum Rarity {\n"
+              "  n('N', Color(0xFF94A3B8), 45, 5, 25),\n"
+              "  r('R', Color(0xFF38BDF8), 30, 12, 60),\n"
+              "  sr('SR', Color(0xFFA855F7), 16, 30, 140),\n"
+              "  ssr('SSR', Color(0xFFF59E0B), 7, 80, 320),\n"
+              "  ur('UR', Color(0xFFFB7185), 2, 200, 750);\n\n"
+              "  final String label;\n"
+              "  final Color color;\n"
+              "  final int weight;\n"
+              "  final int dustValue;\n"
+              "  final int craftCost;\n"
+              "  const Rarity(this.label, this.color, this.weight, this.dustValue, this.craftCost);\n"
+              "}\n\n"
+              "enum PackType {\n"
+              "  basic('基础包', '常规全卡池随机抽取', Color(0xFF3B82F6)),\n"
+              "  limited('联动限定包', 'SR 以上概率大幅提升', Color(0xFFEC4899)),\n"
+              "  star('星辰精选包', '必出 SR 及以上高稀有卡', Color(0xFFF59E0B));\n\n"
+              "  final String label;\n"
+              "  final String desc;\n"
+              "  final Color color;\n"
+              "  const PackType(this.label, this.desc, this.color);\n"
+              "}\n\n"
+              "class VtuberCard {\n"
+              "  final String id;\n"
+              "  final String name;\n"
+              "  final String group;\n"
+              "  final Rarity rarity;\n"
+              "  final String quote;\n"
+              "  final String bio;\n"
+              "  final int roomId;\n"
+              "  final Color accent;\n\n"
+              "  const VtuberCard({\n"
+              "    required this.id,\n"
+              "    required this.name,\n"
+              "    required this.group,\n"
+              "    required this.rarity,\n"
+              "    required this.quote,\n"
+              "    required this.bio,\n"
+              "    required this.roomId,\n"
+              "    required this.accent,\n"
+              "  });\n"
+              "}\n\n"
+              "class DevLogEntry {\n"
+              "  final String id;\n"
+              "  final String date;\n"
+              "  final String tag;\n"
+              "  final String title;\n"
+              "  final String content;\n\n"
+              "  const DevLogEntry({\n"
+              "    required this.id,\n"
+              "    required this.date,\n"
+              "    required this.tag,\n"
+              "    required this.title,\n"
+              "    required this.content,\n"
+              "  });\n"
+              "}\n\n"
+              "class TrophyDef {\n"
+              "  final String id;\n"
+              "  final String title;\n"
+              "  final String desc;\n"
+              "  final IconData icon;\n\n"
+              "  const TrophyDef({\n"
+              "    required this.id,\n"
+              "    required this.title,\n"
+              "    required this.desc,\n"
+              "    required this.icon,\n"
+              "  });\n"
+              "}\n",
+              encoding="utf-8",
+          )
+          PYEOF
+      - name: Commit base files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          if ! git diff --cached --quiet; then
+            git commit -m "Bootstrap Flutter Android project and models"
+            git pull --rebase --autostash && git push
+          fi
