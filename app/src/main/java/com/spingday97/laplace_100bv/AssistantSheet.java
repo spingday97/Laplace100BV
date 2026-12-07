@@ -116,6 +116,10 @@ public class AssistantSheet {
             rowQuick.addView(pillBtn(ctx, labels[i], Color.parseColor("#252A3E"), sc, Color.WHITE, v -> { dlg.dismiss(); host.addPacks(cnt, mode); }), blp);
         }
         box1.addView(rowQuick, rqlp);
+        LinearLayout rowReal = new LinearLayout(ctx);
+        LinearLayout.LayoutParams rrlp = new LinearLayout.LayoutParams(-1, -2); rrlp.topMargin = dp(ctx, 8);
+        rowReal.addView(pillBtn(ctx, "🎬 真实主播包 +100", Color.parseColor("#1D4ED8"), Color.parseColor("#60A5FA"), Color.WHITE, v -> { dlg.dismiss(); host.addPacks(100, "real"); }), new LinearLayout.LayoutParams(-1, -2));
+        box1.addView(rowReal, rrlp);
         root.addView(box1);
 
         LinearLayout box2 = new LinearLayout(ctx);
@@ -177,7 +181,7 @@ public class AssistantSheet {
                 try {
                     int cnt = Math.max(1, Math.min(9999, Integer.parseInt(et.getText().toString().trim())));
                     int pos = sp.getSelectedItemPosition();
-                    host.addPacks(cnt, pos == 1 ? "basic" : (pos == 2 ? "gold" : "mix"));
+                    host.addPacks(cnt, pos == 1 ? "basic" : (pos == 2 ? "real" : (pos == 3 ? "gold" : "mix")));
                 } catch (Exception ignored) {}
             }).setNegativeButton("取消", null).show();
     }

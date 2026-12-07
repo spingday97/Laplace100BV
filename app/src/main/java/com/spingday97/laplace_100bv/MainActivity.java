@@ -210,7 +210,7 @@ public class MainActivity extends Activity implements AssistantSheet.Host {
 
     @Override
     public void addPacks(int count, String mode) {
-        String js = "(() => {"
+        String js = "(async () => {"
             + "try {"
             + "  const key = 'laplace:100bv:v1';"
             + "  const raw = localStorage.getItem(key);"
@@ -221,7 +221,7 @@ public class MainActivity extends Activity implements AssistantSheet.Host {
             + "  const unique = [...new Set(pool)];"
             + "  const n = " + count + ";"
             + "  const mode = '" + mode + "';"
-            + "  const added = {};"
+            + "  if (mode === 'real') { let realId = localStorage.getItem('laplace_real_pack_id'); if (!realId) { realId = Object.keys(data.inventory).find(k => /real/i.test(k) && !/gold/i.test(k)); } if (!realId) { const scripts = Array.from(document.scripts).filter(s => s.src && s.src.includes('/_next/static/chunks/') && s.src.startsWith(location.origin)); for (const s of scripts) { try { const txt = await fetch(s.src).then(r => r.text()); let idx = 0; while ((idx = txt.indexOf('真实主播包', idx)) !== -1) { const pre = txt.slice(Math.max(0, idx - 2), idx); if (pre !== '黄金') { const win = txt.slice(Math.max(0, idx - 240), idx + 240); const matches = win.match(/[a-zA-Z][a-zA-Z0-9_-]*:\\d+/g) || []; const found = matches.find(m => m !== 'basic:1' && !/gold/i.test(m)); if (found) { realId = found; localStorage.setItem('laplace_real_pack_id', realId); break; } } idx += 5; } if (realId) break; } catch (_) {} } } if (!realId) realId = 'real:1'; data.inventory[realId] = (data.inventory[realId] || 0) + n; localStorage.setItem(key, JSON.stringify(data)); AndroidBridge.toast('已添加真实主播包 (' + realId + ') ×' + n); setTimeout(() => location.reload(), 300); return; } const added = {};"
             + "  for (let i = 0; i < n; i++) {"
             + "    const pid = mode === 'basic' ? 'basic:1' : (mode === 'gold' ? 'goldReal:1' : (Math.random() < 0.72 ? 'basic:1' : unique[Math.floor(Math.random() * unique.length)]));"
             + "    data.inventory[pid] = (data.inventory[pid] || 0) + 1;"
