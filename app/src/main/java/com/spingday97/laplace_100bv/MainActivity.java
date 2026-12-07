@@ -29,6 +29,9 @@ import android.widget.Toast;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity implements AssistantSheet.Host {
@@ -189,23 +192,55 @@ public class MainActivity extends Activity implements AssistantSheet.Host {
     }
 
     private void openAssistantSheet() {
-        webView.evaluateJavascript("localStorage.getItem('laplace:100bv:v1') || ''", raw -> {
-            int packs = 0, chests = 0; boolean hasSave = false;
-            try {
-                if (raw != null && raw.length() > 4) {
-                    String jsonStr = new org.json.JSONTokener(raw).nextValue().toString();
-                    JSONObject obj = new JSONObject(jsonStr);
-                    hasSave = true;
-                    chests = obj.optInt("chests", 0);
-                    JSONObject inv = obj.optJSONObject("inventory");
-                    if (inv != null) {
-                        java.util.Iterator<String> it = inv.keys();
-                        while (it.hasNext()) packs += inv.optInt(it.next(), 0);
-                    }
-                }
-            } catch (Exception ignored) {}
-            AssistantSheet.show(this, this, packs, chests, hasSave, autoOpen, fastMode, muted, skipPopup);
-        });
+        String js = "(async () => {\n" +
+        "  try {\n" +
+        "    const raw = localStorage.getItem('laplace:100bv:v1');\n" +
+        "    const data = raw ? JSON.parse(raw) : {};\n" +
+        "    const inv = data.inventory || {};\n" +
+        "    let packs = 0;\n" +
+        "    for (const k in inv) packs += (Number(inv[k]) || 0);\n" +
+        "    const chests = Number(data.chests || 0);\n" +
+        "    if (!window.__lpCatalog) {\n" +
+        "      const map = {};\n" +
+        "      try {\n" +
+        "        const scripts = Array.from(document.querySelectorAll('script[src*=\"/_next/static/chunks/\"]'));\n" +
+        "        const urls = scripts.map(s => s.src).filter(u => u && u.startsWith(location.origin));\n" +
+        "        await Promise.all(urls.map(async u => {\n" +
+        "          try {\n" +
+        "            const txt = await (await fetch(u)).text();\n" +
+        "            const re = /([\"'])([a-zA-Z][a-zA-Z0-9_-]*:\\d+)\\1[\\s\\S]{0,160}?([\"'])([^\"'\\n]{1,30}包[^\"'\\n]{0,16})\\3|([\"'])([^\"'\\n]{1,30}包[^\"'\\n]{0,16})\\5[\\s\\S]{0,160}?([\"'])([a-zA-Z][a-zA-Z0-9_-]*:\\d+)\\7/g;\n" +
+        "            let m;\n" +
+        "            while ((m = re.exec(txt)) !== null) {\n" +
+        "              const id = m[2] || m[8];\n" +
+        "              const name = (m[4] || m[6] || '').trim();\n" +
+        "              if (id && name && /[\\u4e00-\\u9fa5]/.test(name) && !map[id]) map[id] = name;\n" +
+        "            }\n" +
+        "          } catch (_) {}\n" +
+        "        }));\n" +
+        "      } catch (_) {}\n" +
+        "      window.__lpCatalog = Object.keys(map).map(id => ({ id, name: map[id] }));\n" +
+        "    }\n" +
+        "    const nameMap = {};\n" +
+        "    for (const it of (window.__lpCatalog || [])) nameMap[it.id] = it.name;\n" +
+        "    const seen = new Set();\n" +
+        "    const allIds = [];\n" +
+        "    for (const it of (window.__lpCatalog || [])) {\n" +
+        "      if (it.id && !seen.has(it.id)) { seen.add(it.id); allIds.push(it.id); }\n" +
+        "    }\n" +
+        "    for (const k of Object.keys(inv)) {\n" +
+        "      if (k && !seen.has(k)) { seen.add(k); allIds.push(k); }\n" +
+        "    }\n" +
+        "    const catalog = allIds.map(id => {\n" +
+        "      const cnt = Number(inv[id] || 0);\n" +
+        "      const nm = nameMap[id];\n" +
+        "      return { id, label: nm ? (nm + ' (' + id + ') · 库存 ' + cnt) : (id + ' · 库存 ' + cnt) };\n" +
+        "    });\n" +
+        "    AndroidBridge.onSheetData(JSON.stringify({ packs, chests, hasSave: !!raw, catalog }));\n" +
+        "  } catch (e) {\n" +
+        "    AndroidBridge.onSheetData(JSON.stringify({ packs: 0, chests: 0, hasSave: false, catalog: [] }));\n" +
+        "  }\n" +
+        "})();";
+        webView.evaluateJavascript(js, null);
     }
 
     @Override
@@ -234,6 +269,26 @@ public class MainActivity extends Activity implements AssistantSheet.Host {
             + "  setTimeout(() => location.reload(), 300);"
             + "} catch (e) { AndroidBridge.toast('添加失败: ' + e); }"
             + "})();";
+        webView.evaluateJavascript(js, null);
+    }
+
+    @Override
+    public void addSpecificPack(String packId, int count) {
+        String qId = JSONObject.quote(packId);
+        String js = "(() => {\n" +
+        "  try {\n" +
+        "    const pid = " + qId + ";\n" +
+        "    const n = " + count + ";\n" +
+        "    const raw = localStorage.getItem('laplace:100bv:v1');\n" +
+        "    if (!raw) { AndroidBridge.toast('请先进入游戏加载存档后再试'); return; }\n" +
+        "    const data = JSON.parse(raw);\n" +
+        "    data.inventory = data.inventory || {};\n" +
+        "    data.inventory[pid] = (Number(data.inventory[pid]) || 0) + n;\n" +
+        "    localStorage.setItem('laplace:100bv:v1', JSON.stringify(data));\n" +
+        "    AndroidBridge.toast('已添加 ' + pid + ' ×' + n);\n" +
+        "    setTimeout(() => location.reload(), 300);\n" +
+        "  } catch (e) { AndroidBridge.toast('添加失败: ' + e); }\n" +
+        "})();";
         webView.evaluateJavascript(js, null);
     }
 
@@ -313,5 +368,35 @@ public class MainActivity extends Activity implements AssistantSheet.Host {
     private class Bridge {
         @JavascriptInterface
         public void toast(String msg) { handler.post(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show()); }
+        @JavascriptInterface
+        public void onSheetData(String jsonStr) {
+            handler.post(() -> {
+                int packs = 0, chests = 0;
+                boolean hasSave = false;
+                List<String> packIds = new ArrayList<>();
+                List<String> packLabels = new ArrayList<>();
+                try {
+                    JSONObject obj = new JSONObject(jsonStr);
+                    packs = obj.optInt("packs", 0);
+                    chests = obj.optInt("chests", 0);
+                    hasSave = obj.optBoolean("hasSave", false);
+                    JSONArray cat = obj.optJSONArray("catalog");
+                    if (cat != null) {
+                        for (int i = 0; i < cat.length(); i++) {
+                            JSONObject item = cat.optJSONObject(i);
+                            if (item != null) {
+                                String id = item.optString("id", "");
+                                String label = item.optString("label", id);
+                                if (!id.isEmpty()) {
+                                    packIds.add(id);
+                                    packLabels.add(label);
+                                }
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {}
+                AssistantSheet.show(MainActivity.this, MainActivity.this, packs, chests, hasSave, autoOpen, fastMode, muted, skipPopup, packIds, packLabels);
+            });
+        }
     }
 }
