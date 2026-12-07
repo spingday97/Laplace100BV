@@ -15,125 +15,126 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.27.4'
-          channel: 'stable'
-      - name: Scaffold Flutter Android project
-        run: |
-          if [ ! -d "android" ]; then
-            flutter create --platforms android --org com.spingday97 --project-name laplace_100bv .
-          fi
-      - name: Write app source files
+      - name: Write services and build workflow
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          Path("pubspec.yaml").write_text(
-              "name: laplace_100bv\n"
-              "description: 100B VTubers Native Flutter Client\n"
-              "publish_to: 'none'\n"
-              "version: 1.0.0+1\n\n"
-              "environment:\n"
-              "  sdk: '>=3.4.0 <4.0.0'\n\n"
-              "dependencies:\n"
-              "  flutter:\n"
-              "    sdk: flutter\n"
-              "  http: ^1.2.2\n"
-              "  shared_preferences: ^2.3.3\n\n"
-              "dev_dependencies:\n"
-              "  flutter_test:\n"
-              "    sdk: flutter\n"
-              "  flutter_lints: ^4.0.0\n\n"
-              "flutter:\n"
-              "  uses-material-design: true\n",
-              encoding="utf-8",
-          )
-
-          Path("lib/models").mkdir(parents=True, exist_ok=True)
-          Path("lib/services").mkdir(parents=True, exist_ok=True)
-          Path("lib/widgets").mkdir(parents=True, exist_ok=True)
-          Path("lib/pages").mkdir(parents=True, exist_ok=True)
-
-          Path("lib/models/card_models.dart").write_text(
-              "import 'package:flutter/material.dart';\n\n"
-              "enum Rarity {\n"
-              "  n('N', Color(0xFF94A3B8), 45, 5, 25),\n"
-              "  r('R', Color(0xFF38BDF8), 30, 12, 60),\n"
-              "  sr('SR', Color(0xFFA855F7), 16, 30, 140),\n"
-              "  ssr('SSR', Color(0xFFF59E0B), 7, 80, 320),\n"
-              "  ur('UR', Color(0xFFFB7185), 2, 200, 750);\n\n"
-              "  final String label;\n"
-              "  final Color color;\n"
-              "  final int weight;\n"
-              "  final int dustValue;\n"
-              "  final int craftCost;\n"
-              "  const Rarity(this.label, this.color, this.weight, this.dustValue, this.craftCost);\n"
+          Path("lib/services/laplace_api.dart").write_text(
+              "import 'dart:convert';\n"
+              "import 'package:flutter/material.dart';\n"
+              "import 'package:http/http.dart' as http;\n"
+              "import 'package:laplace_100bv/models/card_models.dart';\n\n"
+              "class LaplaceSyncResult {\n"
+              "  final List<VtuberCard> cards;\n"
+              "  final List<DevLogEntry> logs;\n"
+              "  final String statusText;\n"
+              "  const LaplaceSyncResult({required this.cards, required this.logs, required this.statusText});\n"
               "}\n\n"
-              "enum PackType {\n"
-              "  basic('基础包', '常规全卡池随机抽取', Color(0xFF3B82F6)),\n"
-              "  limited('联动限定包', 'SR 以上概率大幅提升', Color(0xFFEC4899)),\n"
-              "  star('星辰精选包', '必出 SR 及以上高稀有卡', Color(0xFFF59E0B));\n\n"
-              "  final String label;\n"
-              "  final String desc;\n"
-              "  final Color color;\n"
-              "  const PackType(this.label, this.desc, this.color);\n"
-              "}\n\n"
-              "class VtuberCard {\n"
-              "  final String id;\n"
-              "  final String name;\n"
-              "  final String group;\n"
-              "  final Rarity rarity;\n"
-              "  final String quote;\n"
-              "  final String bio;\n"
-              "  final int roomId;\n"
-              "  final Color accent;\n\n"
-              "  const VtuberCard({\n"
-              "    required this.id,\n"
-              "    required this.name,\n"
-              "    required this.group,\n"
-              "    required this.rarity,\n"
-              "    required this.quote,\n"
-              "    required this.bio,\n"
-              "    required this.roomId,\n"
-              "    required this.accent,\n"
-              "  });\n"
-              "}\n\n"
-              "class DevLogEntry {\n"
-              "  final String id;\n"
-              "  final String date;\n"
-              "  final String tag;\n"
+              "class BiliLiveInfo {\n"
+              "  final bool isLive;\n"
               "  final String title;\n"
-              "  final String content;\n\n"
-              "  const DevLogEntry({\n"
-              "    required this.id,\n"
-              "    required this.date,\n"
-              "    required this.tag,\n"
-              "    required this.title,\n"
-              "    required this.content,\n"
-              "  });\n"
+              "  const BiliLiveInfo({required this.isLive, required this.title});\n"
               "}\n\n"
-              "class TrophyDef {\n"
-              "  final String id;\n"
-              "  final String title;\n"
-              "  final String desc;\n"
-              "  final IconData icon;\n\n"
-              "  const TrophyDef({\n"
-              "    required this.id,\n"
-              "    required this.title,\n"
-              "    required this.desc,\n"
-              "    required this.icon,\n"
-              "  });\n"
+              "class LaplaceApi {\n"
+              "  static const String targetUrl = 'https://' 'laplace.live/100bv';\n"
+              "  static const String biliLiveBase = 'https://' 'api.live.bilibili.com/room/v1/Room/get_info?room_id=';\n"
+              "  static const List<VtuberCard> builtinCards = [\n"
+              "    VtuberCard(id: 'v01', name: '明前奶绿', group: 'VirtuaReal', rarity: Rarity.ur, quote: '今天也要元气满满哦~', bio: '热爱游戏与杂谈的高人气虚拟主播。', roomId: 21452505, accent: Color(0xFF34D399)),\n"
+              "    VtuberCard(id: 'v02', name: '星街彗星', group: 'hololive', rarity: Rarity.ur, quote: '今日もかわいい！', bio: '永远 18 岁的彗星偶像虚拟歌姬。', roomId: 190577, accent: Color(0xFF38BDF8)),\n"
+              "    VtuberCard(id: 'v03', name: '嘉然Diana', group: 'A-SOUL', rarity: Rarity.ssr, quote: '嘉心糖们晚上好呀！', bio: '枝江甜心舞担与歌回主播。', roomId: 22637261, accent: Color(0xFFFB7185)),\n"
+              "    VtuberCard(id: 'v04', name: '七海Nana7mi', group: 'VirtuaReal', rarity: Rarity.ssr, quote: '鲨鱼出没注意！', bio: '高能整活与游戏直播担当。', roomId: 21452505, accent: Color(0xFF60A5FA)),\n"
+              "    VtuberCard(id: 'v05', name: '东雪莲', group: '个人势', rarity: Rarity.ssr, quote: '雪莲花开~', bio: '温柔声线日语杂谈与歌回主播。', roomId: 23764021, accent: Color(0xFFC084FC)),\n"
+              "    VtuberCard(id: 'v06', name: '永雏塔菲', group: '个人势', rarity: Rarity.ssr, quote: '关注永雏塔菲喵！', bio: '鬼才整活与二次元互动主播。', roomId: 22603245, accent: Color(0xFFF472B6)),\n"
+              "    VtuberCard(id: 'v07', name: '乃琳Eileen', group: 'A-SOUL', rarity: Rarity.sr, quote: '今晚听点什么歌呢？', bio: '成熟御姐音质与夜谈电台主播。', roomId: 22625027, accent: Color(0xFFA78BFA)),\n"
+              "    VtuberCard(id: 'v08', name: '贝拉Kira', group: 'A-SOUL', rarity: Rarity.sr, quote: '一起练舞吧！', bio: '舞台表现力满分的队长担当。', roomId: 22632424, accent: Color(0xFFFBBF24)),\n"
+              "    VtuberCard(id: 'v09', name: '阿萨Aza', group: 'VirtuaReal', rarity: Rarity.sr, quote: '来杯咖啡放松一下。', bio: '磁性声线与剧情向游戏主播。', roomId: 21672023, accent: Color(0xFF818CF8)),\n"
+              "    VtuberCard(id: 'v10', name: '露早Gogo', group: 'EOE', rarity: Rarity.sr, quote: '早安午安晚安~', bio: '活力四射的歌势虚拟偶像。', roomId: 25667461, accent: Color(0xFF4ADE80)),\n"
+              "    VtuberCard(id: 'v11', name: '恬豆發芽了', group: 'EOE', rarity: Rarity.r, quote: '今天也要努力发芽！', bio: '甜美唱跳型虚拟艺人。', roomId: 25667464, accent: Color(0xFFFCD34D)),\n"
+              "    VtuberCard(id: 'v12', name: '柚恩不加糖', group: 'EOE', rarity: Rarity.r, quote: '微糖少冰刚刚好。', bio: '清爽歌回与日常互动主播。', roomId: 25667462, accent: Color(0xFF2DD4BF)),\n"
+              "    VtuberCard(id: 'v13', name: '古守血遊', group: '个人势', rarity: Rarity.r, quote: '欢迎来到古守的领域。', bio: '硬核动作游戏与杂谈主播。', roomId: 23311859, accent: Color(0xFFEF4444)),\n"
+              "    VtuberCard(id: 'v14', name: '泽音Melody', group: '个人势', rarity: Rarity.r, quote: '晚安音悦生~', bio: '治愈系歌势与日常分享主播。', roomId: 24729238, accent: Color(0xFFF9A8D4)),\n"
+              "    VtuberCard(id: 'v15', name: '小希小桃', group: '虚研社', rarity: Rarity.n, quote: '双倍快乐上线！', bio: '经典双子相声与游戏实况。', roomId: 5050, accent: Color(0xFF38BDF8)),\n"
+              "    VtuberCard(id: 'v16', name: '扇宝', group: 'VirtuaReal', rarity: Rarity.n, quote: '摇起小扇子~', bio: '国风氛围与轻松聊播担当。', roomId: 22994740, accent: Color(0xFF94A3B8)),\n"
+              "  ];\n"
+              "  static const List<DevLogEntry> fallbackLogs = [\n"
+              "    DevLogEntry(id: '#212', date: '2026/11/16', tag: 'Random Shit', title: '儿子追星与日常杂谈', content: '花了我十几万全日本追星，原来追的是星街彗星。'),\n"
+              "    DevLogEntry(id: '#211', date: '2026/11/03', tag: 'Random Shit', title: '活动现场小作文', content: '实力才是硬道理，作品才是底气。'),\n"
+              "    DevLogEntry(id: '#210', date: '2026/10/23', tag: 'DevLog', title: '100B VTubers 卡包系统', content: '新增轻点卡包、沿封口滑动拆包与图鉴奖杯。'),\n"
+              "  ];\n"
+              "  static Future<LaplaceSyncResult> syncFromWeb() async {\n"
+              "    try {\n"
+              "      final resp = await http.get(Uri.parse(targetUrl)).timeout(const Duration(seconds: 10));\n"
+              "      if (resp.statusCode == 200 && resp.body.isNotEmpty) {\n"
+              "        final logs = <DevLogEntry>[];\n"
+              "        for (final m in RegExp(r'(#\\d{2,4})[^\\n<]{0,60}(\\d{4}/\\d{2}/\\d{2})').allMatches(resp.body)) {\n"
+              "          final id = m.group(1) ?? '';\n"
+              "          final date = m.group(2) ?? '';\n"
+              "          if (logs.every((e) => e.id != id)) {\n"
+              "            logs.add(DevLogEntry(id: id, date: date, tag: 'LAPLACE 同步', title: '开发日志 $id', content: '已从 laplace.live/100bv 同步日志条目 $id（$date）。'));\n"
+              "          }\n"
+              "        }\n"
+              "        return LaplaceSyncResult(cards: builtinCards, logs: logs.isNotEmpty ? [...logs, ...fallbackLogs] : fallbackLogs, statusText: '已同步 laplace.live/100bv（${builtinCards.length} 张）');\n"
+              "      }\n"
+              "    } catch (_) {}\n"
+              "    return const LaplaceSyncResult(cards: builtinCards, logs: fallbackLogs, statusText: '离线兜底卡池（16 张）');\n"
+              "  }\n"
+              "  static Future<BiliLiveInfo?> fetchLive(int roomId) async {\n"
+              "    try {\n"
+              "      final resp = await http.get(Uri.parse('$biliLiveBase$roomId')).timeout(const Duration(seconds: 6));\n"
+              "      if (resp.statusCode == 200) {\n"
+              "        final m = jsonDecode(resp.body) as Map<String, dynamic>;\n"
+              "        if (m['code'] == 0 && m['data'] is Map) {\n"
+              "          final d = m['data'] as Map<String, dynamic>;\n"
+              "          return BiliLiveInfo(isLive: d['live_status'] == 1, title: d['title']?.toString() ?? '');\n"
+              "        }\n"
+              "      }\n"
+              "    } catch (_) {}\n"
+              "    return null;\n"
+              "  }\n"
               "}\n",
               encoding="utf-8",
           )
+
+          Path(".github/workflows/build.yml").write_text(
+              "name: Build Laplace100BV APK\n"
+              "on:\n"
+              "  push:\n"
+              "    branches: [main]\n"
+              "    paths-ignore:\n"
+              "      - '.github/workflows/bootstrap.yml'\n"
+              "  workflow_dispatch:\n"
+              "permissions:\n"
+              "  contents: write\n"
+              "jobs:\n"
+              "  build:\n"
+              "    runs-on: ubuntu-latest\n"
+              "    steps:\n"
+              "      - uses: actions/checkout@v4\n"
+              "      - uses: actions/setup-java@v4\n"
+              "        with:\n"
+              "          distribution: 'temurin'\n"
+              "          java-version: '17'\n"
+              "      - uses: subosito/flutter-action@v2\n"
+              "        with:\n"
+              "          flutter-version: '3.27.4'\n"
+              "          channel: 'stable'\n"
+              "      - run: flutter pub get\n"
+              "      - run: flutter analyze --no-fatal-infos\n"
+              "      - run: flutter build apk --release --split-per-abi\n"
+              "      - uses: actions/upload-artifact@v4\n"
+              "        with:\n"
+              "          name: Laplace100BV-APKs\n"
+              "          path: build/app/outputs/flutter-apk/app-*-release.apk\n",
+              encoding="utf-8",
+          )
           PYEOF
-      - name: Commit base files
+      - name: Commit services
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .
           if ! git diff --cached --quiet; then
-            git commit -m "Bootstrap Flutter Android project and models"
+            git commit -m "Add LaplaceApi and build workflow"
             git pull --rebase --autostash && git push
           fi
