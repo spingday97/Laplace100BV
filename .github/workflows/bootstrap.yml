@@ -333,6 +333,18 @@ jobs:
               "}\n",
               encoding="utf-8",
           )
+          Path("test/widget_test.dart").write_text(
+              "import 'package:flutter_test/flutter_test.dart';\n"
+              "import 'package:laplace_100bv/main.dart';\n\n"
+              "void main() {\n"
+              "  testWidgets('App smoke test', (WidgetTester tester) async {\n"
+              "    await tester.pumpWidget(const Laplace100BvApp());\n"
+              "    expect(find.text('开包'), findsOneWidget);\n"
+              "  });\n"
+              "}\n",
+              encoding="utf-8",
+          )
+
           PYEOF
       - name: Analyze, commit, and build APK
         run: |
@@ -340,7 +352,7 @@ jobs:
           flutter analyze --no-fatal-infos
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/
+          git add lib/ test/
           if ! git diff --cached --quiet; then
             git commit -m "Complete Laplace100BV Flutter app"
             git pull --rebase --autostash && git push
