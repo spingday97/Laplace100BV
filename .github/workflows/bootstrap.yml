@@ -8,19 +8,18 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 jobs:
   bootstrap:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Write services, widgets, and build.yml
+      - name: Write services and widgets
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          for d in ["lib/services", "lib/widgets", "lib/pages", ".github/workflows"]:
+          for d in ["lib/services", "lib/widgets", "lib/pages"]:
               Path(d).mkdir(parents=True, exist_ok=True)
 
           Path("lib/services/laplace_api.dart").write_text(
@@ -99,45 +98,114 @@ jobs:
               encoding="utf-8",
           )
 
-          Path(".github/workflows/build.yml").write_text(
-              "name: Build Laplace100BV APK\n"
-              "on:\n"
-              "  push:\n"
-              "    branches: [main]\n"
-              "    paths-ignore:\n"
-              "      - '.github/workflows/bootstrap.yml'\n"
-              "  workflow_dispatch:\n"
-              "permissions:\n"
-              "  contents: write\n"
-              "jobs:\n"
-              "  build:\n"
-              "    runs-on: ubuntu-latest\n"
-              "    steps:\n"
-              "      - uses: actions/checkout@v4\n"
-              "      - uses: actions/setup-java@v4\n"
-              "        with:\n"
-              "          distribution: 'temurin'\n"
-              "          java-version: '17'\n"
-              "      - uses: subosito/flutter-action@v2\n"
-              "        with:\n"
-              "          flutter-version: '3.27.4'\n"
-              "          channel: 'stable'\n"
-              "      - run: flutter pub get\n"
-              "      - run: flutter analyze --no-fatal-infos\n"
-              "      - run: flutter build apk --release --split-per-abi\n"
-              "      - uses: actions/upload-artifact@v4\n"
-              "        with:\n"
-              "          name: Laplace100BV-APKs\n"
-              "          path: build/app/outputs/flutter-apk/app-*-release.apk\n",
+          Path("lib/widgets/tilt_card.dart").write_text(
+              "import 'package:flutter/material.dart';\n"
+              "import 'package:laplace_100bv/models/card_models.dart';\n\n"
+              "class TiltCard extends StatefulWidget {\n"
+              "  final VtuberCard card;\n"
+              "  final int ownedCount;\n"
+              "  final double width, height;\n"
+              "  final VoidCallback? onTap;\n"
+              "  const TiltCard({super.key, required this.card, this.ownedCount = 1, this.width = 210, this.height = 300, this.onTap});\n"
+              "  @override\n"
+              "  State<TiltCard> createState() => _TiltCardState();\n"
+              "}\n\n"
+              "class _TiltCardState extends State<TiltCard> {\n"
+              "  double _rx = 0, _ry = 0;\n"
+              "  @override\n"
+              "  Widget build(BuildContext context) {\n"
+              "    final c = widget.card;\n"
+              "    final rc = c.rarity.color;\n"
+              "    return GestureDetector(\n"
+              "      onTap: widget.onTap,\n"
+              "      onPanUpdate: (d) => setState(() { _ry = (_ry + d.delta.dx * 0.008).clamp(-0.35, 0.35); _rx = (_rx - d.delta.dy * 0.008).clamp(-0.35, 0.35); }),\n"
+              "      onPanEnd: (_) => setState(() { _rx = 0; _ry = 0; }),\n"
+              "      onPanCancel: () => setState(() { _rx = 0; _ry = 0; }),\n"
+              "      child: AnimatedContainer(\n"
+              "        duration: const Duration(milliseconds: 180),\n"
+              "        transformAlignment: Alignment.center,\n"
+              "        transform: Matrix4.identity()..setEntry(3, 2, 0.0015)..rotateX(_rx)..rotateY(_ry),\n"
+              "        width: widget.width, height: widget.height,\n"
+              "        decoration: BoxDecoration(\n"
+              "          borderRadius: BorderRadius.circular(20),\n"
+              "          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [rc.withValues(alpha: 0.32), const Color(0xFF1A1D2E), c.accent.withValues(alpha: 0.25)]),\n"
+              "          border: Border.all(color: rc, width: 2),\n"
+              "          boxShadow: [BoxShadow(color: rc.withValues(alpha: 0.35), blurRadius: 18)],\n"
+              "        ),\n"
+              "        child: Padding(\n"
+              "          padding: const EdgeInsets.all(14),\n"
+              "          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [\n"
+              "            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [\n"
+              "              Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3), decoration: BoxDecoration(color: rc, borderRadius: BorderRadius.circular(10)), child: Text(c.rarity.label, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 12))),\n"
+              "              if (widget.ownedCount > 0) Text('×${widget.ownedCount}', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),\n"
+              "            ]),\n"
+              "            const Spacer(),\n"
+              "            Center(child: CircleAvatar(radius: widget.width * 0.22, backgroundColor: c.accent.withValues(alpha: 0.28), child: Text(c.name.characters.first, style: TextStyle(fontSize: widget.width * 0.18, fontWeight: FontWeight.bold, color: Colors.white)))),\n"
+              "            const Spacer(),\n"
+              "            Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),\n"
+              "            Text(c.group, style: TextStyle(fontSize: 12, color: c.accent)),\n"
+              "            const SizedBox(height: 4),\n"
+              "            Text('“${c.quote}”', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: Colors.white.withValues(alpha: 0.78), fontStyle: FontStyle.italic)),\n"
+              "          ]),\n"
+              "        ),\n"
+              "      ),\n"
+              "    );\n"
+              "  }\n"
+              "}\n",
+              encoding="utf-8",
+          )
+
+          Path("lib/widgets/pack_opener.dart").write_text(
+              "import 'package:flutter/material.dart';\n"
+              "import 'package:flutter/services.dart';\n"
+              "import 'package:laplace_100bv/models/card_models.dart';\n\n"
+              "class PackOpener extends StatefulWidget {\n"
+              "  final PackType pack;\n"
+              "  final int count;\n"
+              "  final VoidCallback onOpen;\n"
+              "  const PackOpener({super.key, required this.pack, required this.count, required this.onOpen});\n"
+              "  @override\n"
+              "  State<PackOpener> createState() => _PackOpenerState();\n"
+              "}\n\n"
+              "class _PackOpenerState extends State<PackOpener> {\n"
+              "  double _tear = 0;\n"
+              "  void _trigger() {\n"
+              "    if (widget.count <= 0) return;\n"
+              "    HapticFeedback.heavyImpact();\n"
+              "    setState(() => _tear = 0);\n"
+              "    widget.onOpen();\n"
+              "  }\n"
+              "  @override\n"
+              "  Widget build(BuildContext context) {\n"
+              "    final p = widget.pack;\n"
+              "    return GestureDetector(\n"
+              "      onHorizontalDragUpdate: (d) { if (widget.count <= 0) return; setState(() => _tear = (_tear + d.delta.dx.abs() / 170).clamp(0.0, 1.0)); if (_tear >= 0.85) _trigger(); },\n"
+              "      onHorizontalDragEnd: (_) => setState(() => _tear = 0),\n"
+              "      onTap: _trigger,\n"
+              "      child: Container(\n"
+              "        width: 210, height: 280,\n"
+              "        decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [p.color, const Color(0xFF171928)]), border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.6), boxShadow: [BoxShadow(color: p.color.withValues(alpha: 0.35), blurRadius: 24)]),\n"
+              "        child: Column(children: [\n"
+              "          Container(height: 42, decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.25), borderRadius: const BorderRadius.vertical(top: Radius.circular(22))), child: Stack(alignment: Alignment.center, children: [Align(alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: _tear, child: Container(color: Colors.white.withValues(alpha: 0.35)))), const Text('✂ 沿封口滑动或轻点拆包', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600))])),\n"
+              "          const Divider(height: 1, color: Colors.white30), const Spacer(),\n"
+              "          Icon(Icons.style_rounded, size: 64, color: Colors.white.withValues(alpha: 0.92)), const SizedBox(height: 10),\n"
+              "          Text(p.label, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),\n"
+              "          Text(p.desc, style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 12)), const Spacer(),\n"
+              "          Container(margin: const EdgeInsets.only(bottom: 14), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(14)), child: Text('库存: ${widget.count} 包', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600))),\n"
+              "        ]),\n"
+              "      ),\n"
+              "    );\n"
+              "  }\n"
+              "}\n",
               encoding="utf-8",
           )
           PYEOF
-      - name: Commit services and build.yml
+      - name: Commit lib files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .
+          git add lib/
           if ! git diff --cached --quiet; then
-            git commit -m "Add LaplaceApi and build workflow"
+            git commit -m "Add LaplaceApi, TiltCard, and PackOpener"
             git pull --rebase --autostash && git push
           fi
