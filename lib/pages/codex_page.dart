@@ -19,7 +19,7 @@ class _CodexPageState extends State<CodexPage> {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         TiltCard(card: card, ownedCount: widget.store.collection[card.id] ?? 0),
         const SizedBox(height: 10), Text(card.bio, textAlign: TextAlign.center), const SizedBox(height: 10),
-        FutureBuilder<BiliLiveInfo?>(future: LaplaceApi.fetchLive(card.roomId), builder: (_, snap) {
+        FutureBuilder<BiliLiveInfo?>(future: LaplaceApi.fetchLive(card.roomId, uid: card.uid), builder: (_, snap) {
           final info = snap.data;
           if (snap.connectionState == ConnectionState.waiting) return const Text('正在查询 B 站直播状态...');
           if (info == null) return Text('B 站房间号: ${card.roomId}');
