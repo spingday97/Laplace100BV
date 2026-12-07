@@ -62,13 +62,12 @@ public class MainActivity extends Activity implements AssistantSheet.Host {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+        super.onCreate(savedInstanceState); try {
         prefs = getSharedPreferences("laplace_prefs", MODE_PRIVATE);
         muted = prefs.getBoolean("muted", false);
         skipPopup = prefs.getBoolean("skipPopup", true);
         fastMode = prefs.getBoolean("fastMode", false);
 
-        setupImmersiveBars();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         final FrameLayout root = new FrameLayout(this);
@@ -106,27 +105,27 @@ public class MainActivity extends Activity implements AssistantSheet.Host {
         root.addView(fab, flp);
 
         root.setOnApplyWindowInsetsListener((v, insets) -> {
-            int top = insets.getSystemWindowInsetTop();
-            int bottom = insets.getSystemWindowInsetBottom();
+            int top = Build.VERSION.SDK_INT >= 30 ? insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()).top : insets.getSystemWindowInsetTop();
+            int bottom = Build.VERSION.SDK_INT >= 30 ? insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()).bottom : insets.getSystemWindowInsetBottom();
             webView.setPadding(0, top, 0, bottom);
             FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) autoPill.getLayoutParams();
-            p.topMargin = top + dp(8);
-            autoPill.setLayoutParams(p);
-            return insets.consumeSystemWindowInsets();
+            if (p.topMargin != top + dp(8)) { p.topMargin = top + dp(8);
+            autoPill.setLayoutParams(p); }
+            return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : insets.consumeSystemWindowInsets();
         });
 
-        setContentView(root);
-        webView.loadUrl(HOME_URL);
+        setContentView(root); setupImmersiveBars(root);
+        webView.loadUrl(HOME_URL); } catch (Throwable t) { TextView err = new TextView(this); err.setBackgroundColor(0xFF0F111A); err.setTextColor(Color.WHITE); err.setPadding(dp(16), dp(48), dp(16), dp(16)); err.setTextSize(12f); err.setText(android.util.Log.getStackTraceString(t)); setContentView(err); }
     }
 
-    private void setupImmersiveBars() {
-        Window w = getWindow();
+    private void setupImmersiveBars(final View root) {
+        final Window w = getWindow();
         w.setStatusBarColor(Color.TRANSPARENT);
         w.setNavigationBarColor(Color.parseColor("#0F111A"));
-        if (Build.VERSION.SDK_INT >= 30) {
+        if (Build.VERSION.SDK_INT >= 28) { WindowManager.LayoutParams lp = w.getAttributes(); lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; w.setAttributes(lp); } if (Build.VERSION.SDK_INT >= 30) {
             w.setDecorFitsSystemWindows(false);
-            WindowInsetsController ctrl = w.getInsetsController();
-            if (ctrl != null) ctrl.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+            root.post(() -> { try { WindowInsetsController ctrl = w.getInsetsController();
+            if (ctrl != null) ctrl.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS) } catch (Throwable ignored) {} });
         } else {
             w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         }
