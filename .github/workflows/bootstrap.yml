@@ -357,19 +357,7 @@ jobs:
             git commit -m "Complete Laplace100BV Flutter app"
             git pull --rebase --autostash && git push
           fi
-          mkdir -p ~/.gradle/init.d
-          cat << 'GRADLE' > ~/.gradle/init.d/mirror.gradle
-          allprojects {
-            buildscript {
-              repositories {
-                maven { url "https://maven-central.storage-download.googleapis.com/maven2" }
-             }
-           }
-           repositories {
-             maven { url "https://maven-central.storage-download.googleapis.com/maven2" }
-           }
-         }
-          GRADLE
+          mkdir -p ~/.gradle/init.d && printf 'allprojects { buildscript { repositories { maven { url "https://maven-central.storage-download.googleapis.com/maven2" } } } repositories { maven { url "https://maven-central.storage-download.googleapis.com/maven2" } } }\n' > ~/.gradle/init.d/mirror.gradle
           flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4
         with:
