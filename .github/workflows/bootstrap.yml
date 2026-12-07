@@ -340,4 +340,4 @@ jobs:
             - **状态栏沉浸**：透明状态栏全屏沉浸，自动适配挖孔屏/刘海与底部导航栏安全区
             - **卡包补给升级**：随机添加（10~25 包）+ 自定义数量与卡包类型（混合 / 基础包 / 金包）+ `+10` / `+50` / `+100` / `金包+5` 快捷按钮
             - **自动拆包与快照**：支持标准（1.2s）/ 极速（0.45s）双档位，新增 3 槽位本地存档快照与持久化静音/屏蔽弹窗开关
-          files: app/build/outputs/apk/release/app-release.apk: write
+          files: app/build/outputs/apk/release/app-release.apk
