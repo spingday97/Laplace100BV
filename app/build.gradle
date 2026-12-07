@@ -1,0 +1,25 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.spingday97.laplace_100bv'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.spingday97.laplace_100bv'
+        minSdk 26
+        targetSdk 34
+        versionCode 4
+        versionName '2.1.0'
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {}
