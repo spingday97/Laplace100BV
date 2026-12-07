@@ -23,6 +23,14 @@ jobs:
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
+          Path("settings.gradle").write_text(
+              "pluginManagement {\n    repositories {\n        google()\n        maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }\n        gradlePluginPortal()\n    }\n}\n"
+              "dependencyResolutionManagement {\n    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\n    repositories {\n        google()\n        maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }\n    }\n}\n"
+              "rootProject.name = 'Laplace100BV'\ninclude ':app'\n",
+              encoding="utf-8",
+          )
+          Path("build.gradle").write_text("plugins {\n    id 'com.android.application' version '8.3.2' apply false\n}\n", encoding="utf-8")
+          Path("gradle.properties").write_text("org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n", encoding="utf-8")
 
           p = Path("app/src/main/java/com/spingday97/laplace_100bv/MainActivity.java")
           p.write_text(
@@ -324,7 +332,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/
+          git add app/ settings.gradle build.gradle gradle.properties
           if ! git diff --cached --quiet; then
             git commit -m "Upgrade Laplace100BV v2.1: immersive status bar, frosted sheet, snapshots"
             git pull --rebase --autostash && git push
